@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>個人烹飪專屬資料庫｜無蒜無辣・減脂控鈉</title>
+  <style>
+    :root {
+      --bg: #FAF8F5;
+      --surface: #FFFFFF;
+      --surface-alt: #F3EFEA;
+      --primary: #3D5A45;
+      --primary-light: #E6EFE8;
+      --accent: #C66B3D;
+      --accent-light: #F9EAE2;
+      --danger: #B8423B;
+      --danger-light: #FBE9E7;
+      --text: #2C2A27;
+      --text-muted: #6B665E;
+      --border: #E2DCD3;
+      --radius: 14px;
+      --shadow: 0 4px 14px rgba(44, 42, 39, 0.06);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      padding-bottom: 60px;
+    }
+
+    header {
+      background: linear-gradient(135deg, var(--primary) 0%, #2B4232 100%);
+      color: #FFF;
+      padding: 28px 20px 24px;
+      text-align: center;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+    }
+
+    header h1 {
+      font-size: 1.6rem;
+      letter-spacing: 1px;
+      margin-bottom: 6px;
+    }
+
+    header p {
+      font-size: 0.92rem;
+      opacity: 0.9;
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 0 16px;
+    }
+
+    /* 搜尋與頁籤列 */
+    .controls {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(250, 248, 245, 0.95);
+      backdrop-filter: blur(8px);
+      padding: 14px 0 12px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 24px;
+    }
+
+    .search-box {
+      width: 100%;
+      padding: 11px 16px;
+      border: 1.5px solid var(--border);
+      border-radius: 999px;
+      font-size: 0.95rem;
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+      margin-bottom: 12px;
+      transition: border-color 0.2s;
+    }
+
+    .search-box:focus {
+      border-color: var(--primary);
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .tab-btn {
+      flex: 0 0 auto;
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      color: #FFF;
+      border-color: var(--primary);
+    }
+
+    /* 區塊與卡片 */
+    .section {
+      display: none;
+      animation: fadeIn 0.25s ease;
+    }
+
+    .section.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 18px;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 12px;
+      border-bottom: 1px dashed var(--border);
+      padding-bottom: 10px;
+    }
+
+    .card-title {
+      font-size: 1.18rem;
+      color: var(--primary);
+      font-weight: 700;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .badge-green {
+      background: var(--primary-light);
+      color: var(--primary);
+    }
+
+    .badge-accent {
+      background: var(--accent-light);
+      color: var(--accent);
+    }
+
+    .badge-danger {
+      background: var(--danger-light);
+      color: var(--danger);
+    }
+
+    .tag-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .tag {
+      padding: 5px 12px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 500;
+    }
+
+    .tag-avoid {
+      background: var(--danger-light);
+      color: var(--danger);
+      border: 1px solid #F2CCC8;
+    }
+
+    .tag-love {
+      background: var(--primary-light);
+      color: var(--primary);
+      border: 1px solid #C8DEC9;
+    }
+
+    .tag-gear {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    h4 {
+      font-size: 0.98rem;
+      color: var(--accent);
+      margin: 14px 0 6px;
+    }
+
+    ul, ol {
+      padding-left: 20px;
+      font-size: 0.94rem;
+    }
+
+    li {
+      margin-bottom: 5px;
+    }
+
+    .callout {
+      background: var(--surface-alt);
+      border-left: 4px solid var(--accent);
+      padding: 12px 14px;
+      border-radius: 0 8px 8px 0;
+      font-size: 0.9rem;
+      margin-top: 12px;
+    }
+
+    .callout-danger {
+      background: var(--danger-light);
+      border-left: 4px solid var(--danger);
+      color: #6B211C;
+    }
+
+    /* 可勾選清單 */
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 6px 0;
+      border-bottom: 1px solid #F1EDE7;
+      cursor: pointer;
+    }
+
+    .check-item:last-child {
+      border-bottom: none;
+    }
+
+    .check-item input[type="checkbox"] {
+      margin-top: 5px;
+      width: 17px;
+      height: 17px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .check-item.done span {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--text-muted);
+      display: none;
+    }
+
+    footer {
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: 32px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🍳 個人烹飪專屬資料庫</h1>
+    <p>無蒜・無辣・減脂控鈉｜日常家電備餐 ＆ 露營炊事 SOP</p>
+  </header>
+
+  <div class="container">
+    <div class="controls">
+      <input type="text" id="searchInput" class="search-box" placeholder="搜尋食譜、食材、比例或保存方式（例如：湯圓、茶葉蛋、麵包、烤盤）...">
+      <div class="tabs">
+        <button class="tab-btn active" data-target="all">全部總覽</button>
+        <button class="tab-btn" data-target="prefs">避忌與裝備</button>
+        <button class="tab-btn" data-target="recipes">拿手食譜 (4)</button>
+        <button class="tab-btn" data-target="storage">保存與處理 (2)</button>
+      </div>
+    </div>
+
+    <!-- 一、飲食避忌與裝備 -->
+    <div class="section active" id="section-prefs">
+      <div class="grid-2">
+        <div class="card searchable">
+          <div class="card-header">
+            <div class="card-title">🚫 飲食絕對避忌</div>
+            <span class="badge badge-danger">嚴格排除</span>
+          </div>
+          <div class="tag-list">
+            <span class="tag tag-avoid">地瓜</span>
+            <span class="tag tag-avoid">山藥</span>
+            <span class="tag tag-avoid">花椰菜米</span>
+            <span class="tag tag-avoid">紅蘿蔔</span>
+            <span class="tag tag-avoid">蘿蔔糕</span>
+            <span class="tag tag-avoid">辣味食材</span>
+            <span class="tag tag-avoid">大蒜（無蒜調味）</span>
+          </div>
+          <div class="callout">
+            <strong>減脂控鈉原則：</strong>滷味與湯底務必<strong>瀝乾湯汁再食用</strong>以控鈉；進食順序採高蛋白與原型蔬菜優先。
+          </div>
+        </div>
+
+        <div class="card searchable">
+          <div class="card-header">
+            <div class="card-title">🥬 常吃食材與調味偏好</div>
+            <span class="badge badge-green">優先採用</span>
+          </div>
+          <div class="tag-list">
+            <span class="tag tag-love">鴻喜菇</span>
+            <span class="tag tag-love">雪白菇</span>
+            <span class="tag tag-love">櫛瓜</span>
+            <span class="tag tag-love">板豆腐／凍豆腐</span>
+            <span class="tag tag-love">去殼海鮮</span>
+            <span class="tag tag-love">雞蛋</span>
+            <span class="tag tag-love">鰹魚醬油</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card searchable">
+        <div class="card-header">
+          <div class="card-title">🏕️ 常用設備與露營備餐 SOP</div>
+          <span class="badge badge-accent">裝備已更新</span>
+        </div>
+        <h4>家中常用家電</h4>
+        <div class="tag-list">
+          <span class="tag tag-gear">氣炸烤箱</span>
+          <span class="tag tag-gear">大同電鍋</span>
+          <span class="tag tag-gear">食物調理機</span>
+        </div>
+        <h4>露營常用裝備</h4>
+        <div class="tag-list">
+          <span class="tag tag-gear">G-PLUS 35L 行動冰箱（GP-MCR01）</span>
+          <span class="tag tag-gear">6L 湯鍋</span>
+          <span class="tag tag-gear">Revo StoviGo 摺摺焱烤爐</span>
+          <span class="tag tag-gear">biwak 不沾烤盤</span>
+        </div>
+        <div class="callout">
+          <strong>露營備餐 SOP：</strong>核心原則為「<strong>搭帳快速、撤帳清空</strong>」。所有蔬菜與肉品在家先洗淨、切塊並分裝；冷凍肉品與預製湯底提前結凍，放入行動冰箱兼作保冰磚使用。
+        </div>
+      </div>
+    </div>
+
+    <!-- 二、拿手食譜 -->
+    <div class="section active" id="section-recipes">
+      <!-- 食譜 1：脆皮燒肉 -->
+      <div class="card searchable">
+        <div class="card-header">
+          <div class="card-title">1. 氣炸烤箱｜脆皮燒肉（兩段式控溫法）</div>
+          <span class="badge badge-accent">氣炸烤箱</span>
+        </div>
+        <ol>
+          <li><strong>第一段（低溫烘乾熟化）：</strong><strong>150°C 烤 30～35 分鐘</strong>，讓肉質熟成並將豬皮表面水分烘乾。</li>
+          <li><strong>第二段（高溫逼油爆皮）：</strong>轉 <strong>200～210°C</strong> 高溫烘烤，逼出多餘油脂並讓表皮酥脆起泡。</li>
+        </ol>
+      </div>
+
+      <!-- 食譜 2：清滷拼盤 -->
+      <div class="card searchable">
+        <div class="card-header">
+          <div class="card-title">2. 清滷拼盤（高蛋白減脂 ＆ 露營預製菜）</div>
+          <span class="badge badge-green">露營預製</span>
+        </div>
+        <ul>
+          <li><strong>黃金滷汁比例：</strong>水 <strong>1000 ml</strong> ：鰹魚醬油 <strong>6 大匙</strong>（取代薄鹽醬油）。</li>
+        </ul>
+        <h4>兩段式下料與加熱法</h4>
+        <ol>
+          <li>先滷製耐煮的蛋白質基底（水煮蛋、板豆腐／凍豆腐），放涼分裝。</li>
+          <li>復熱或露營現場加熱時，再放入新鮮蔬菜（櫛瓜、杏鮑菇）與肉片燙熟，保持爽脆口感。</li>
+        </ol>
+      </div>
+
+      <!-- 食譜 3：茶葉蛋＋豆製品 -->
+      <div class="card searchable">
+        <div class="card-header">
+          <div class="card-title">3. 茶葉蛋＋豆製品一鍋雙用（免顧火版）</div>
+          <span class="badge badge-green">大同電鍋</span>
+        </div>
+        <h4>第一輪｜10 顆茶葉蛋基準</h4>
+        <ul>
+          <li><strong>調味比例：</strong>雞蛋 10 顆、水 800～1000 ml（淹過蛋）、紅茶包 3～4 包（阿薩姆／紅玉佳）、無辣無蒜香料包 1 小包（八角 2 顆、花椒 1 小匙、桂皮 1 小段、甘草 2 片）、<strong>鰹魚醬油 120 ml</strong>（或一般醬油 100 ml）、冰糖 0.5～1 大匙（一般醬油用 1.5 大匙）、鹽 1 小匙。</li>
+          <li><strong>步驟：</strong>① 外鍋放浸濕廚房紙巾（或 1/4 杯水）蒸蛋，跳起悶 5 分鐘；② 泡冷水 5 分鐘，湯匙背面敲裂蛋殼不剝落；③ 放入內鍋加茶包、香料包、調味料與水，外鍋 1 杯水煮；④ 跳起<strong>先撈出茶包</strong>（防澀），保溫悶 1 小時後放涼，連滷汁冷藏浸泡 12～24 小時（可保存 4～5 天）。</li>
+        </ul>
+
+        <h4>第二輪｜原鍋順便滷豆製品</h4>
+        <ul>
+          <li><strong>前置處理：</strong>板豆腐（1～2 盒）切 1.5～2 cm 厚片冷凍一晚或加鹽滾水汆燙 1 分鐘；凍豆腐（1 盒）解凍擠乾冰水；小方豆干（15～20 片）劃十字刀或戳洞。</li>
+          <li><strong>步驟：</strong>確認茶包已撈除（不足可補水 100～150 ml＋鰹魚醬油 1 大匙），放入豆製品，外鍋加 <strong>0.5～0.8 杯水</strong>煮，跳起保溫悶 30 分鐘，放涼後連滷汁冷藏浸泡至少 4 小時（隔夜最佳，保存 3～4 天）。</li>
+        </ul>
+
+        <div class="callout callout-danger">
+          <strong>滷汁使用上限（最多 2～3 次、總週期 ≤ 1 週）與 5 大食安原則：</strong><br>
+          ① 過濾殘渣（碎蛋殼、豆渣、香料包與茶包）再保存；② 快速降溫，2 小時內隔水降溫至微溫後加蓋冷藏（4°C 以下）；③ 兩輪間隔超過 24 小時須先徹底煮沸（100°C 沸騰 3～5 分鐘）殺菌再下料；④ 蔬菜類不進老滷鍋（另舀小碗滷汁燙熟）；⑤ 出現細密白泡、濃稠牽絲混濁、微酸發酵味或舌尖刺麻立即丟棄。<br>
+          <em>退場用法（第 4～5 天）：水煮青菜／菇類淋醬，或加水稀釋當清滷肉片湯底，撈肉吃完即清空鍋底。</em>
+        </div>
+      </div>
+
+      <!-- 食譜 4：大同電鍋一鍋到底鹹湯圓 -->
+      <div class="card searchable">
+        <div class="card-header">
+          <div class="card-title">4. 大同電鍋｜一鍋到底鹹湯圓（無蒜無辣・減脂控鈉）</div>
+          <span class="badge badge-accent">NEW ‧ 大同電鍋</span>
+        </div>
+        <h4>份量與黃金比例（2～3 人份）</h4>
+        <div class="check-item"><input type="checkbox"><span>水＋泡香菇水合計 <strong>1100 ml</strong>（比一般多 100 ml 防湯圓吸水）</span></div>
+        <div class="check-item"><input type="checkbox"><span>乾香菇 3～4 朵（泡軟切絲，留香菇水）、蝦米 1 大匙</span></div>
+        <div class="check-item"><input type="checkbox"><span>瘦豬肉絲 150g、鴻喜菇／雪白菇各半包</span></div>
+        <div class="check-item"><input type="checkbox"><span>冷凍鹹湯圓 1 盒、茼蒿或青江菜 1 把、青蔥 2 支</span></div>
+        <div class="check-item"><input type="checkbox"><span>選用加料：去殼蝦仁、板豆腐或凍豆腐（補蛋白）</span></div>
+        <div class="check-item"><input type="checkbox"><span>調味：鰹魚醬油 <strong>1.5～2 大匙</strong>；起鍋補少許鹽、白胡椒粉、香油數滴、無蒜純紅蔥油蔥酥（選用）</span></div>
+
+        <h4>免顧火兩段式步驟</h4>
+        <ol>
+          <li><strong>第一段｜燉湯底（外鍋 0.8 杯水）：</strong>內鍋放香菇絲、蝦米、瘦肉絲、菇類、水＋香菇水 1100 ml 及鰹魚醬油 1.5～2 大匙，按下煮至跳起。</li>
+          <li><strong>第二段｜滾湯下湯圓（外鍋 0.5 杯水）：</strong>跳起<strong>立刻開蓋</strong>，將冷凍鹹湯圓逐顆分開放入滾湯並輕微撥動（防黏底、防糊化破皮），外鍋補 0.5 杯水按下煮熟。</li>
+          <li><strong>收尾｜餘熱燙菜：</strong>跳起後放入青菜（及選用的蝦仁），壓入熱湯蓋鍋<strong>保溫悶 2 分鐘</strong>，開蓋補鹽、白胡椒粉、蔥花、油蔥酥與香油即可。</li>
+        </ol>
+        <div class="callout">
+          <strong>減脂控鈉備註：</strong>先吃青菜、菇類與肉絲，最後吃湯圓；湯汁淺嚐即可，避免攝取過多鈉含量。
+        </div>
+      </div>
+    </div>
+
+    <!-- 三、食材保存與處理筆記 -->
+    <div class="section active" id="section-storage">
+      <div class="grid-2">
+        <div class="card searchable">
+          <div class="card-header">
+            <div class="card-title">🍞 窯烤麵包保存與二次復熱</div>
+            <span class="badge badge-danger">絕對不可冷藏</span>
+          </div>
+          <ul>
+            <li><strong>保存原則：</strong>4°C 澱粉老化最快。24 小時內吃完者，放涼後保鮮膜＋夾鏈袋雙層密封放室溫；超過隔天者，趁軟分切單片包好冷凍（可存 2～3 週）。</li>
+            <li><strong>第二次回溫（務必補水）：</strong>
+              <ul>
+                <li><strong>氣炸烤箱：</strong>表面與切面噴薄水，160～170°C 烤 3～5 分鐘（冷凍免退冰直接 160°C 烤 5～7 分鐘）。</li>
+                <li><strong>大同電鍋：</strong>外鍋放 1 張浸濕廚房紙巾（或 1 大匙水），麵包放蒸架或乾盤上，跳起即軟 Q。</li>
+              </ul>
+            </li>
+            <li><strong>變乾改造：</strong>切丁噴橄欖油與鹽氣炸（160°C 5～6 分鐘）作沙拉麵包丁；或泡「蛋＋無糖豆漿／鮮奶」氣炸 170°C 10～12 分鐘作高蛋白法式吐司。</li>
+          </ul>
+        </div>
+
+        <div class="card searchable">
+          <div class="card-header">
+            <div class="card-title">🍓 古都華草莓（奈良縣限定）</div>
+            <span class="badge badge-accent">產季 12～4 月</span>
+          </div>
+          <ul>
+            <li><strong>特色：</strong>深紅寶石光澤、果肉紮實脆彈、糖度約 12～15° Brix（1～3 月高峰）。</li>
+            <li><strong>保存方式：</strong>收到後<strong>不先洗</strong>，淺盤鋪廚房紙巾、<strong>蒂頭朝下</strong>單層排開，蓋保鮮膜留小縫冷藏（2～3 天內吃完）。</li>
+            <li><strong>清洗方式：</strong>吃之前<strong>先用流動清水洗淨、最後才去蒂</strong>。</li>
+            <li><strong>減脂搭配：</strong>可搭無糖希臘優格原味鮮食。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="empty-state" id="emptyState">
+      找不到符合關鍵字的食譜或筆記，試試看其他關鍵字吧！
+    </div>
+
+    <footer>
+      個人烹飪專屬資料庫・單一檔案離線版 HTML｜點選清單可暫時勾選確認備料
+    </footer>
+  </div>
+
+  <script>
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const sections = document.querySelectorAll('.section');
+    const searchInput = document.getElementById('searchInput');
+    const searchableCards = document.querySelectorAll('.searchable');
+    const emptyState = document.getElementById('emptyState');
+
+    // 頁籤切換
+    tabBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        tabBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const target = btn.dataset.target;
+
+        searchInput.value = '';
+        filterCards('');
+
+        sections.forEach(sec => {
+          if (target === 'all') {
+            sec.classList.add('active');
+          } else {
+            sec.classList.toggle('active', sec.id === `section-${target}`);
+          }
+        });
+      });
+    });
+
+    // 即時搜尋
+    searchInput.addEventListener('input', (e) => {
+      const keyword = e.target.value.trim().toLowerCase();
+      if (keyword) {
+        sections.forEach(sec => sec.classList.add('active'));
+      }
+      filterCards(keyword);
+    });
+
+    function filterCards(keyword) {
+      let visibleCount = 0;
+      searchableCards.forEach(card => {
+        const text = card.innerText.toLowerCase();
+        const match = !keyword || text.includes(keyword);
+        card.style.display = match ? '' : 'none';
+        if (match) visibleCount++;
+      });
+      emptyState.style.display = visibleCount === 0 ? 'block' : 'none';
+    }
+
+    // 食材清單勾選樣式
+    document.querySelectorAll('.check-item').forEach(item => {
+      const checkbox = item.querySelector('input[type="checkbox"]');
+      item.addEventListener('click', (e) => {
+        if (e.target !== checkbox) checkbox.checked = !checkbox.checked;
+        item.classList.toggle('done', checkbox.checked);
+      });
+    });
+  </script>
+</body>
+</html>

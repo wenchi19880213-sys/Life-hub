@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>個人露營足跡地圖日誌</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"
+    crossorigin="anonymous"
+    referrerpolicy="no-referrer"
+  />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            earth: {
+              bg: '#F7F5F0',
+              card: '#FFFFFF',
+              forest: '#2D4F3E',
+              forestDark: '#1E362A',
+              wood: '#A67C52',
+              woodLight: '#EFE8DF',
+              ink: '#262A27',
+              muted: '#6B726E',
+              border: '#E4DFD5'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #F7F5F0;
+      color: #262A27;
+      font-family: "Noto Sans TC", "PingFang TC", system-ui, -apple-system, sans-serif;
+    }
+    #map {
+      min-height: 360px;
+      height: 100%;
+      width: 100%;
+      z-index: 1;
+    }
+    .soft-shadow {
+      box-shadow: 0 10px 30px -12px rgba(45, 79, 62, 0.14), 0 2px 6px -1px rgba(0, 0, 0, 0.04);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <header class="sticky top-0 z-30 bg-earth-card/95 backdrop-blur border-b border-earth-border">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-earth-forest text-white flex items-center justify-center font-bold text-lg">
+          🏕️
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-earth-forest tracking-tight">個人露營足跡地圖日誌</h1>
+          <p id="syncStatusText" class="text-xs text-earth-muted">已內建雲端 API，準備同步中...</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="syncCloudBtn" type="button" class="px-3.5 py-2 rounded-lg text-sm font-medium bg-earth-woodLight text-earth-forest border border-earth-border hover:bg-earth-wood hover:text-white transition flex items-center gap-1.5">
+          <span>☁️</span>
+          <span>立即從雲端同步</span>
+        </button>
+        <button id="openApiModalBtn" type="button" class="px-3 py-2 rounded-lg text-sm font-medium bg-white text-earth-ink border border-earth-border hover:bg-earth-bg transition">
+          API 設定
+        </button>
+        <button id="exportJsonBtn" type="button" class="px-3 py-2 rounded-lg text-sm font-medium bg-white text-earth-ink border border-earth-border hover:bg-earth-bg transition">
+          匯出 JSON
+        </button>
+        <label class="px-3 py-2 rounded-lg text-sm font-medium bg-white text-earth-ink border border-earth-border hover:bg-earth-bg transition cursor-pointer">
+          匯入還原
+          <input id="importJsonInput" type="file" accept="application/json" class="hidden" />
+        </label>
+        <button id="openFormBtn" type="button" class="px-4 py-2 rounded-lg text-sm font-semibold bg-earth-forest text-white hover:bg-earth-forestDark transition shadow-sm">
+          ＋新增營地
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <section class="max-w-[1440px] w-full mx-auto px-4 sm:px-6 pt-5">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="bg-earth-card border border-earth-border rounded-2xl p-4 soft-shadow">
+        <div class="text-xs text-earth-muted font-medium">累計露營次數</div>
+        <div id="statCount" class="text-2xl font-bold text-earth-forest mt-1">0 次</div>
+      </div>
+      <div class="bg-earth-card border border-earth-border rounded-2xl p-4 soft-shadow">
+        <div class="text-xs text-earth-muted font-medium">最高海拔紀錄</div>
+        <div id="statAltitude" class="text-2xl font-bold text-earth-forest mt-1">0 m</div>
+      </div>
+      <div class="bg-earth-card border border-earth-border rounded-2xl p-4 soft-shadow">
+        <div class="text-xs text-earth-muted font-medium">平均營區評分</div>
+        <div id="statRating" class="text-2xl font-bold text-amber-500 mt-1">0.0 ★</div>
+      </div>
+      <div class="bg-earth-card border border-earth-border rounded-2xl p-4 soft-shadow">
+        <div class="text-xs text-earth-muted font-medium">累計露營總花費</div>
+        <div id="statCost" class="text-2xl font-bold text-earth-wood mt-1">NT$ 0</div>
+      </div>
+    </div>
+  </section>
+
+  <main class="max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1">
+    <div class="lg:col-span-6 xl:col-span-7 flex flex-col">
+      <div class="bg-earth-card border border-earth-border rounded-2xl overflow-hidden soft-shadow h-[380px] lg:h-[calc(100vh-230px)] lg:sticky lg:top-20">
+        <div id="map"></div>
+      </div>
+    </div>
+
+    <div class="lg:col-span-6 xl:col-span-5 flex flex-col gap-4">
+      <div class="bg-earth-card border border-earth-border rounded-2xl p-4 soft-shadow flex flex-col sm:flex-row gap-2.5">
+        <input id="searchInput" type="text" placeholder="搜尋營區、地點或心得..." class="flex-1 px-3.5 py-2 rounded-xl border border-earth-border bg-earth-bg/60 text-sm focus:outline-none focus:ring-2 focus:ring-earth-forest/30" />
+        <select id="regionFilter" class="px-3 py-2 rounded-xl border border-earth-border bg-earth-bg/60 text-sm focus:outline-none">
+          <option value="">全部地區</option>
+          <option value="北部">北部</option>
+          <option value="中部">中部</option>
+          <option value="南部">南部</option>
+          <option value="東部">東部</option>
+        </select>
+        <select id="sortSelect" class="px-3 py-2 rounded-xl border border-earth-border bg-earth-bg/60 text-sm focus:outline-none">
+          <option value="date-desc">日期（新→舊）</option>
+          <option value="altitude-desc">海拔（高→低）</option>
+          <option value="rating-desc">評分（高→低）</option>
+          <option value="cost-desc">花費（高→低）</option>
+        </select>
+      </div>
+      <div id="cardsContainer" class="flex flex-col gap-3.5"></div>
+    </div>
+  </main>
+
+  <div id="formModal" class="fixed inset-0 z-50 hidden bg-black/45 backdrop-blur-[1px] items-center justify-center p-4">
+    <div class="bg-earth-card border border-earth-border rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 soft-shadow">
+      <div class="flex items-center justify-between mb-4">
+        <h2 id="formTitle" class="text-lg font-bold text-earth-forest">新增露營紀錄</h2>
+        <button id="closeFormBtn" type="button" class="text-earth-muted hover:text-earth-ink text-xl">✕</button>
+      </div>
+      <form id="recordForm" class="space-y-3.5">
+        <input type="hidden" id="recordId" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-earth-muted mb-1">營區名稱 *</label>
+            <input id="nameInput" type="text" required class="w-full px-3 py-2 rounded-xl border border-earth-border text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-earth-muted mb-1">縣市地區</label>
+            <select id="regionInput" class="w-full px-3 py-2 rounded-xl border border-earth-border text-sm">
+              <option value="北部">北部</option>
+              <option value="中部">中部</option>
+              <option value="南部">南部</option>
+              <option value="東部">東部</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-earth-muted mb-1">詳細地點</label>
+            <input id="locationInput" type="text" class="w-full px-3 py-2 rounded-xl border border-earth-border text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-earth-muted mb-1">露營日期 *</label>
+            <input id="dateInput" type="date" required class="w-full px-3 py-2 rounded-xl border border-earth-border text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-earth-muted mb-1">海拔 (m)</label>
+            <input id="altitudeInput" type="number" value="0" class="w-full px-3 py-2 rounded-xl border border-earth-border text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-earth-muted mb-1">緯度 (Lat)</label>
+            <input id="latInput" type="number" step="any" value="24.5" class="w-full px-3 py-2 rounded-xl border border-earth-border text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-earth-muted mb-1">經度 (Lng)</label>
+            <input id="lngInput" type="number" step="any" value="121.0" class="w-full px-3 py-2 rounded-xl border border-earth-border text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+          <div>
+            <label class="block text-xs font-medium text-earth-muted mb-1">評分（1–5 顆星）</label>
+            <div id="starPicker" class="flex gap-1 text-2xl cursor-pointer select-none"></div>
+            <input id="ratingInput" type="hidden" value="5" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-earth-muted mb-1">花費金額 (NT$)</label>
+            <input id="costInput" type="number" value="0" class="w-full px-3 py-2 rounded-xl border border-earth-border text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-earth-muted mb-1">特色標籤（逗號分隔）</label>
+          <input id="tagsInput" type="text" placeholder="雲海, 親子友善, 衛浴乾淨" class="w-full px-3 py-2 rounded-xl border border-earth-border text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-earth-muted mb-1">照片網址（選填）</label>
+          <input id="photoInput" type="url" placeholder="https://..." class="w-full px-3 py-2 rounded-xl border border-earth-border text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-earth-muted mb-1">心得筆記</label>
+          <textarea id="notesInput" rows="3" class="w-full px-3 py-2 rounded-xl border border-earth-border text-sm"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancelFormBtn" class="px-4 py-2 rounded-xl border border-earth-border text-sm">取消</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-earth-forest text-white text-sm font-semibold">儲存紀錄</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="apiModal" class="fixed inset-0 z-50 hidden bg-black/45 backdrop-blur-[1px] items-center justify-center p-4">
+    <div class="bg-earth-card border border-earth-border rounded-2xl max-w-lg w-full p-6 soft-shadow">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-lg font-bold text-earth-forest">Google 試算表雲端同步設定</h2>
+        <button id="closeApiModalBtn" type="button" class="text-earth-muted hover:text-earth-ink text-xl">✕</button>
+      </div>
+      <p class="text-xs text-earth-muted leading-relaxed mb-3">
+        已預設填入你的 Google Apps Script Web App 網址。需確保部署權限為「所有人」，且為最新版本。
+      </p>
+      <input id="sheetApiUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3.5 py-2.5 rounded-xl border border-earth-border text-sm mb-4" />
+      <div class="flex justify-between items-center">
+        <button id="clearApiUrlBtn" type="button" class="text-xs text-earth-forest hover:underline">還原預設網址</button>
+        <div class="flex gap-2">
+          <button id="saveApiUrlBtn" type="button" class="px-4 py-2 rounded-xl border border-earth-border text-sm">僅儲存</button>
+          <button id="saveAndSyncBtn" type="button" class="px-4 py-2 rounded-xl bg-earth-forest text-white text-sm font-semibold">儲存並立即同步</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script>
+    const DEFAULT_SHEET_API_URL = 'https://script.google.com/macros/s/AKfycbwkAaJBPBzlaLKJbIi26MZ9yfsEdIln4cHzkPf8IW-PyGZ3xRYMTAseGrHrffAJsaDObA/exec';
+    const STORAGE_KEY = 'campingLogData_v2';
+    const API_URL_KEY = 'campingSheetApiUrl_v1';
+    const LAST_SYNC_KEY = 'campingLastSyncTime_v1';
+
+    const SEED_RECORDS = [
+      { id: 1, name: '新竹五峰天景露營區', region: '北部', location: '新竹縣五峰鄉', date: '2026-12-18', altitude: 1100, lat: 24.588, lng: 121.178, rating: 5, cost: 1500, tags: ['雲海', '夜景', '親子友善'], notes: '高海拔視野佳，晚間需注意保暖與防風。', photo: '' },
+      { id: 2, name: '苗栗泰安友泰民宿溫泉館', region: '中部', location: '苗栗縣泰安鄉', date: '2026-11-20', altitude: 450, lat: 24.442, lng: 120.935, rating: 4, cost: 4800, tags: ['溫泉', '親子友善'], notes: '泡湯放鬆首選，適合搭配寒流行程。', photo: '' },
+      { id: 3, name: '桃園復興美腿山親子露營區', region: '北部', location: '桃園市復興區', date: '2026-12-04', altitude: 950, lat: 24.715, lng: 121.356, rating: 4, cost: 1300, tags: ['森林系', '親子友善'], notes: '草皮空間寬敞，孩子活動很自在。', photo: '' }
+    ];
+
+    let campingLogs = [];
+    let map = null;
+    let markersLayer = null;
+    let markerMap = new Map();
+    let currentEditingRating = 5;
+
+    function getSheetApiUrl() {
+      const saved = localStorage.getItem(API_URL_KEY);
+      return (saved !== null ? saved : DEFAULT_SHEET_API_URL).trim();
+    }
+
+    function updateSyncStatus(message, isError = false) {
+      const el = document.getElementById('syncStatusText');
+      if (!el) return;
+      el.textContent = message;
+      el.className = isError ? 'text-xs text-red-600 font-medium' : 'text-xs text-earth-muted';
+    }
+
+    function loadLocalRecords() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return [...SEED_RECORDS];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) && parsed.length ? parsed : [...SEED_RECORDS];
+      } catch {
+        return [...SEED_RECORDS];
+      }
+    }
+
+    function saveLocalRecords() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(campingLogs));
+    }
+
+    function normalizeCloudRecord(item, index) {
+      const rawPhoto = String(item.photo || '').trim();
+      const safePhoto = /^https?:\/\//i.test(rawPhoto) ? rawPhoto : '';
+      return {
+        id: item.id ?? index + 1,
+        name: String(item.name || '未命名營區'),
+        region: ['北部', '中部', '南部', '東部'].includes(item.region) ? item.region : '北部',
+        location: String(item.location || ''),
+        date: String(item.date || '').slice(0, 10),
+        altitude: Number(item.altitude) || 0,
+        lat: Number(item.lat) || 24.5,
+        lng: Number(item.lng) || 121.0,
+        rating: Math.min(5, Math.max(1, Number(item.rating) || 5)),
+        cost: Number(item.cost) || 0,
+        tags: Array.isArray(item.tags)
+          ? item.tags
+          : String(item.tags || '').split(',').map(t => t.trim()).filter(Boolean),
+        notes: String(item.notes || ''),
+        photo: safePhoto
+      };
+    }
+
+    async function syncFromGoogleSheet(manual = false) {
+      const apiUrl = getSheetApiUrl();
+      if (!apiUrl) {
+        if (manual) openApiModal();
+        const last = localStorage.getItem(LAST_SYNC_KEY);
+        updateSyncStatus(last ? `未設定 API｜上次同步：${last}` : '尚未設定雲端 API，目前使用本機快取');
+        return;
+      }
+
+      const btn = document.getElementById('syncCloudBtn');
+      const originalHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<span>⏳</span><span>同步中...</span>';
+      updateSyncStatus('正在從 Google 試算表同步資料...');
+
+      try {
+        const res = await fetch(apiUrl, { cache: 'no-store', redirect: 'follow' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const text = await res.text();
+        const data = JSON.parse(text);
+        if (!Array.isArray(data)) throw new Error('回傳格式非陣列');
+
+        campingLogs = data.map(normalizeCloudRecord);
+        saveLocalRecords();
+
+        const nowLabel = new Date().toLocaleString('zh-TW', { hour12: false });
+        localStorage.setItem(LAST_SYNC_KEY, nowLabel);
+        updateSyncStatus(`已同步 ${campingLogs.length} 筆雲端紀錄（${nowLabel}）`);
+        renderAll();
+      } catch (err) {
+        console.error('雲端同步失敗：', err);
+        const last = localStorage.getItem(LAST_SYNC_KEY);
+        updateSyncStatus(
+          `雲端同步失敗（檢查部署權限／CORS），改用本機快取${last ? `・上次：${last}` : ''}`,
+          true
+        );
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+      }
+    }
+
+    function initMap() {
+      if (typeof L === 'undefined') {
+        updateSyncStatus('地圖元件載入失敗，仍可瀏覽清單與同步資料', true);
+        return;
+      }
+      map = L.map('map').setView([24.45, 121.05], 8);
+      const cartoVoyager = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        subdomains: 'abcd',
+        maxZoom: 19
+      });
+      const osmFallback = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors',
+        maxZoom: 18
+      });
+      cartoVoyager.addTo(map);
+      cartoVoyager.on('tileerror', () => {
+        if (!map.hasLayer(osmFallback)) {
+          osmFallback.addTo(map);
+        }
+      });
+      markersLayer = L.layerGroup().addTo(map);
+    }
+
+    function getFilteredSortedLogs() {
+      const kw = document.getElementById('searchInput').value.trim().toLowerCase();
+      const region = document.getElementById('regionFilter').value;
+      const sort = document.getElementById('sortSelect').value;
+
+      const list = campingLogs.filter(item => {
+        const matchRegion = !region || item.region === region;
+        const haystack = `${item.name} ${item.location} ${item.notes} ${(item.tags || []).join(' ')}`.toLowerCase();
+        const matchKw = !kw || haystack.includes(kw);
+        return matchRegion && matchKw;
+      });
+
+      list.sort((a, b) => {
+        if (sort === 'altitude-desc') return (b.altitude || 0) - (a.altitude || 0);
+        if (sort === 'rating-desc') return (b.rating || 0) - (a.rating || 0);
+        if (sort === 'cost-desc') return (b.cost || 0) - (a.cost || 0);
+        return String(b.date || '').localeCompare(String(a.date || ''));
+      });
+      return list;
+    }
+
+    function renderStats() {
+      const count = campingLogs.length;
+      const maxAlt = count ? Math.max(...campingLogs.map(i => Number(i.altitude) || 0)) : 0;
+      const avgRating = count
+        ? (campingLogs.reduce((sum, i) => sum + (Number(i.rating) || 0), 0) / count).toFixed(1)
+        : '0.0';
+      const totalCost = campingLogs.reduce((sum, i) => sum + (Number(i.cost) || 0), 0);
+
+      document.getElementById('statCount').textContent = `${count} 次`;
+      document.getElementById('statAltitude').textContent = `${maxAlt.toLocaleString()} m`;
+      document.getElementById('statRating').textContent = `${avgRating} ★`;
+      document.getElementById('statCost').textContent = `NT$ ${totalCost.toLocaleString()}`;
+    }
+
+    function renderMarkers(list) {
+      if (!map || !markersLayer) return;
+      markersLayer.clearLayers();
+      markerMap.clear();
+
+      list.forEach(item => {
+        if (!Number.isFinite(item.lat) || !Number.isFinite(item.lng)) return;
+        const stars = '★'.repeat(item.rating || 0) + '☆'.repeat(5 - (item.rating || 0));
+        const marker = L.marker([item.lat, item.lng])
+          .bindPopup(
+            `<div class="text-sm leading-snug">
+              <div class="font-bold text-[#2D4F3E]">${escapeHtml(item.name)}</div>
+              <div class="text-amber-500">${stars}</div>
+              <div>海拔：${item.altitude || 0} m</div>
+              <div>花費：NT$ ${(item.cost || 0).toLocaleString()}</div>
+            </div>`
+          )
+          .addTo(markersLayer);
+        markerMap.set(item.id, marker);
+      });
+    }
+
+    function renderCards(list) {
+      const container = document.getElementById('cardsContainer');
+      if (!list.length) {
+        container.innerHTML = `<div class="bg-earth-card border border-earth-border rounded-2xl p-8 text-center text-earth-muted text-sm">目前沒有符合條件的露營紀錄</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(item => {
+        const stars = '★'.repeat(item.rating || 0) + '☆'.repeat(5 - (item.rating || 0));
+        const tagsHtml = (item.tags || [])
+          .map(t => `<span class="px-2 py-0.5 rounded-full text-xs bg-earth-woodLight text-earth-forest">${escapeHtml(t)}</span>`)
+          .join('');
+        const photoHtml = item.photo
+          ? `<img src="${escapeHtml(item.photo)}" alt="${escapeHtml(item.name)}" onerror="this.remove()" class="w-full h-36 object-cover rounded-xl mb-3" />`
+          : '';
+
+        return `
+          <article data-id="${item.id}" class="camp-card bg-earth-card border border-earth-border rounded-2xl p-4 soft-shadow hover:border-earth-forest/50 transition cursor-pointer">
+            ${photoHtml}
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="text-xs px-2 py-0.5 rounded-md bg-earth-forest/10 text-earth-forest font-medium">${escapeHtml(item.region)}</span>
+                <h3 class="text-base font-bold text-earth-ink mt-1">${escapeHtml(item.name)}</h3>
+                <p class="text-xs text-earth-muted">${escapeHtml(item.date || '')} ${item.location ? '· ' + escapeHtml(item.location) : ''}</p>
+              </div>
+              <div class="text-right">
+                <div class="text-amber-500 text-sm tracking-tight">${stars}</div>
+                <div class="text-sm font-semibold text-earth-wood mt-0.5">NT$ ${(item.cost || 0).toLocaleString()}</div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-xs text-earth-muted mt-2.5">
+              <span>⛰️ 海拔 ${item.altitude || 0} m</span>
+              <span>📍 ${item.lat}, ${item.lng}</span>
+            </div>
+            ${tagsHtml ? `<div class="flex flex-wrap gap-1.5 mt-2.5">${tagsHtml}</div>` : ''}
+            ${item.notes ? `<p class="text-sm text-earth-ink/85 mt-2.5 leading-relaxed">${escapeHtml(item.notes)}</p>` : ''}
+            <div class="flex justify-end gap-2 mt-3 pt-2.5 border-t border-earth-border/70">
+              <button type="button" data-action="edit" data-id="${item.id}" class="px-3 py-1 rounded-lg text-xs border border-earth-border hover:bg-earth-bg">編輯</button>
+              <button type="button" data-action="delete" data-id="${item.id}" class="px-3 py-1 rounded-lg text-xs text-red-600 border border-red-200 hover:bg-red-50">刪除</button>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function renderAll() {
+      renderStats();
+      const filtered = getFilteredSortedLogs();
+      renderMarkers(filtered);
+      renderCards(filtered);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderStarPicker(rating) {
+      currentEditingRating = rating;
+      document.getElementById('ratingInput').value = rating;
+      const picker = document.getElementById('starPicker');
+      picker.innerHTML = [1, 2, 3, 4, 5].map(n =>
+        `<span data-star="${n}" class="${n <= rating ? 'text-amber-400' : 'text-stone-300'}">★</span>`
+      ).join('');
+    }
+
+    function openForm(record = null) {
+      document.getElementById('formTitle').textContent = record ? '編輯露營紀錄' : '新增露營紀錄';
+      document.getElementById('recordId').value = record ? record.id : '';
+      document.getElementById('nameInput').value = record ? record.name : '';
+      document.getElementById('regionInput').value = record ? record.region : '北部';
+      document.getElementById('locationInput').value = record ? record.location : '';
+      document.getElementById('dateInput').value = record ? record.date : '2026-12-24';
+      document.getElementById('altitudeInput').value = record ? record.altitude : 0;
+      document.getElementById('latInput').value = record ? record.lat : 24.5;
+      document.getElementById('lngInput').value = record ? record.lng : 121.0;
+      document.getElementById('costInput').value = record ? record.cost : 0;
+      document.getElementById('tagsInput').value = record ? (record.tags || []).join(', ') : '';
+      document.getElementById('photoInput').value = record ? record.photo : '';
+      document.getElementById('notesInput').value = record ? record.notes : '';
+      renderStarPicker(record ? record.rating : 5);
+      const modal = document.getElementById('formModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeForm() {
+      const modal = document.getElementById('formModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function openApiModal() {
+      document.getElementById('sheetApiUrlInput').value = getSheetApiUrl();
+      const modal = document.getElementById('apiModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeApiModal() {
+      const modal = document.getElementById('apiModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    window.addEventListener('load', () => {
+      campingLogs = loadLocalRecords().map(normalizeCloudRecord);
+      initMap();
+      renderAll();
+
+      if (getSheetApiUrl()) {
+        syncFromGoogleSheet(false);
+      }
+
+      document.getElementById('syncCloudBtn').addEventListener('click', () => syncFromGoogleSheet(true));
+      document.getElementById('openApiModalBtn').addEventListener('click', openApiModal);
+      document.getElementById('closeApiModalBtn').addEventListener('click', closeApiModal);
+      document.getElementById('clearApiUrlBtn').addEventListener('click', () => {
+        localStorage.setItem(API_URL_KEY, DEFAULT_SHEET_API_URL);
+        document.getElementById('sheetApiUrlInput').value = DEFAULT_SHEET_API_URL;
+        updateSyncStatus('已還原為預設雲端 API 網址');
+      });
+      document.getElementById('saveApiUrlBtn').addEventListener('click', () => {
+        const val = document.getElementById('sheetApiUrlInput').value.trim();
+        localStorage.setItem(API_URL_KEY, val);
+        closeApiModal();
+        updateSyncStatus(val ? '已儲存 API 網址，可點「立即從雲端同步」' : '尚未設定雲端 API');
+      });
+      document.getElementById('saveAndSyncBtn').addEventListener('click', async () => {
+        const val = document.getElementById('sheetApiUrlInput').value.trim();
+        localStorage.setItem(API_URL_KEY, val);
+        closeApiModal();
+        await syncFromGoogleSheet(true);
+      });
+
+      ['searchInput', 'regionFilter', 'sortSelect'].forEach(id => {
+        document.getElementById(id).addEventListener('input', renderAll);
+        document.getElementById(id).addEventListener('change', renderAll);
+      });
+
+      document.getElementById('cardsContainer').addEventListener('click', e => {
+        const actionBtn = e.target.closest('button[data-action]');
+        if (actionBtn) {
+          e.stopPropagation();
+          const id = Number(actionBtn.dataset.id);
+          const record = campingLogs.find(r => r.id === id);
+          if (actionBtn.dataset.action === 'edit' && record) {
+            openForm(record);
+          } else if (actionBtn.dataset.action === 'delete') {
+            campingLogs = campingLogs.filter(r => r.id !== id);
+            saveLocalRecords();
+            renderAll();
+          }
+          return;
+        }
+        const card = e.target.closest('.camp-card');
+        if (!card) return;
+        const id = Number(card.dataset.id);
+        const record = campingLogs.find(r => r.id === id);
+        if (record && map) {
+          map.flyTo([record.lat, record.lng], 12, { duration: 0.8 });
+          const marker = markerMap.get(id);
+          if (marker) marker.openPopup();
+        }
+      });
+
+      document.getElementById('openFormBtn').addEventListener('click', () => openForm(null));
+      document.getElementById('closeFormBtn').addEventListener('click', closeForm);
+      document.getElementById('cancelFormBtn').addEventListener('click', closeForm);
+      document.getElementById('starPicker').addEventListener('click', e => {
+        const star = e.target.closest('[data-star]');
+        if (star) renderStarPicker(Number(star.dataset.star));
+      });
+
+      document.getElementById('recordForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const idVal = document.getElementById('recordId').value;
+        const payload = normalizeCloudRecord({
+          id: idVal ? Number(idVal) : Date.now(),
+          name: document.getElementById('nameInput').value.trim(),
+          region: document.getElementById('regionInput').value,
+          location: document.getElementById('locationInput').value.trim(),
+          date: document.getElementById('dateInput').value,
+          altitude: Number(document.getElementById('altitudeInput').value) || 0,
+          lat: Number(document.getElementById('latInput').value) || 24.5,
+          lng: Number(document.getElementById('lngInput').value) || 121.0,
+          rating: Number(document.getElementById('ratingInput').value) || 5,
+          cost: Number(document.getElementById('costInput').value) || 0,
+          tags: document.getElementById('tagsInput').value.split(',').map(t => t.trim()).filter(Boolean),
+          photo: document.getElementById('photoInput').value.trim(),
+          notes: document.getElementById('notesInput').value.trim()
+        }, 0);
+
+        if (idVal) {
+          campingLogs = campingLogs.map(r => (r.id === Number(idVal) ? payload : r));
+        } else {
+          campingLogs.unshift(payload);
+        }
+        saveLocalRecords();
+        renderAll();
+        closeForm();
+      });
+
+      document.getElementById('exportJsonBtn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(campingLogs, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `camping_log_${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      document.getElementById('importJsonInput').addEventListener('change', async e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const parsed = JSON.parse(text);
+          if (!Array.isArray(parsed)) throw new Error('格式錯誤');
+          campingLogs = parsed.map(normalizeCloudRecord);
+          saveLocalRecords();
+          renderAll();
+          updateSyncStatus(`已匯入 ${campingLogs.length} 筆本機 JSON 紀錄`);
+        } catch {
+          updateSyncStatus('JSON 匯入失敗，請確認檔案格式', true);
+        } finally {
+          e.target.value = '';
+        }
+      });
+    });
+  </script>
+</body>
+</html>

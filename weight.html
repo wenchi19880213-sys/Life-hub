@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>個人減重與護胃追蹤儀表板</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg-main: #F8F6F0;
+      --bg-card: #FFFDF9;
+      --morandi-green: #7C9082;
+      --morandi-dark: #5F7366;
+      --morandi-light: #DCE3DD;
+      --morandi-soft: #EEF2EE;
+      --text-main: #3A3F3B;
+      --text-muted: #6E7670;
+      --border-color: #E2E0D8;
+      --status-ok-bg: #E6EFE8;
+      --status-ok-text: #3F6249;
+      --status-mild-bg: #F6EFE2;
+      --status-mild-text: #8A652A;
+      --status-pain-bg: #F5E6E4;
+      --status-pain-text: #8E443D;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      line-height: 1.5;
+      padding: 24px 16px 56px;
+    }
+
+    .container { max-width: 1140px; margin: 0 auto; }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .title-group h1 { font-size: 1.6rem; color: var(--morandi-dark); letter-spacing: 0.5px; }
+    .title-group p { font-size: 0.9rem; color: var(--text-muted); margin-top: 4px; }
+
+    .header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      border: 1px solid var(--morandi-green);
+      background: var(--bg-card);
+      color: var(--morandi-dark);
+      padding: 8px 13px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .btn:hover { background: var(--morandi-soft); }
+    .btn-primary {
+      background: var(--morandi-green);
+      color: #FFFFFF;
+      border-color: var(--morandi-green);
+    }
+    .btn-primary:hover { background: var(--morandi-dark); }
+    .btn-danger { border-color: #C49A95; color: #8E443D; }
+    .btn-danger:hover { background: var(--status-pain-bg); }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(95, 115, 102, 0.05);
+      margin-bottom: 20px;
+    }
+    .kpi-grid .card { margin-bottom: 0; }
+    .kpi-label { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 6px; }
+    .kpi-value { font-size: 1.9rem; font-weight: 700; color: var(--morandi-dark); }
+    .kpi-sub { font-size: 0.82rem; color: var(--text-muted); margin-top: 6px; }
+
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background: var(--morandi-light);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--morandi-green);
+      border-radius: 999px;
+      transition: width 0.4s ease;
+    }
+
+    .quick-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .quick-bar input {
+      padding: 9px 12px;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      background: var(--bg-main);
+      color: var(--text-main);
+      font-size: 0.88rem;
+    }
+    .quick-bar .line-input { flex: 1; min-width: 260px; }
+    .quick-bar .weight-input { width: 120px; }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .section-header h2 { font-size: 1.1rem; color: var(--morandi-dark); }
+    .legend-inline { display: flex; gap: 12px; font-size: 0.8rem; color: var(--text-muted); }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
+    .chart-wrap { position: relative; height: 280px; width: 100%; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+      align-items: center;
+    }
+    .search-input {
+      flex: 1;
+      min-width: 220px;
+      padding: 9px 14px;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      background: var(--bg-main);
+      color: var(--text-main);
+      font-size: 0.9rem;
+    }
+    .filter-pill {
+      padding: 7px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-card);
+      color: var(--text-muted);
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+    .filter-pill.active {
+      background: var(--morandi-green);
+      color: #fff;
+      border-color: var(--morandi-green);
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td {
+      text-align: left;
+      padding: 12px 10px;
+      border-bottom: 1px solid var(--border-color);
+      vertical-align: top;
+    }
+    th { background: var(--morandi-soft); color: var(--morandi-dark); font-weight: 600; white-space: nowrap; }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge-ok { background: var(--status-ok-bg); color: var(--status-ok-text); }
+    .badge-mild { background: var(--status-mild-bg); color: var(--status-mild-text); }
+    .badge-pain { background: var(--status-pain-bg); color: var(--status-pain-text); }
+
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(58, 63, 59, 0.35);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--bg-card);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 560px;
+      padding: 24px;
+      border: 1px solid var(--border-color);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal h3 { color: var(--morandi-dark); margin-bottom: 14px; font-size: 1.15rem; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-group { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+    .form-group.full { grid-column: 1 / -1; }
+    .form-group label { font-size: 0.82rem; color: var(--text-muted); font-weight: 600; }
+    .form-group input, .form-group select, .form-group textarea {
+      padding: 8px 10px;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      background: var(--bg-main);
+      color: var(--text-main);
+      font-size: 0.88rem;
+      font-family: inherit;
+    }
+    .quick-water { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .quick-btn {
+      font-size: 0.78rem;
+      padding: 5px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--morandi-green);
+      background: var(--morandi-soft);
+      color: var(--morandi-dark);
+      cursor: pointer;
+    }
+    .quick-btn:hover { background: var(--morandi-light); }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+    .hint { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 8px; }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--morandi-dark);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      z-index: 200;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title-group">
+        <h1>個人減重與護胃追蹤儀表板</h1>
+        <p>身高 162.2 cm｜目標 2027/02/05 前達 73.0 kg｜飲水目標 2,200–2,500 ml（21:00 準時停水）</p>
+      </div>
+      <div class="header-actions">
+        <button class="btn" id="exportJsonBtn">匯出 JSON</button>
+        <button class="btn" id="exportCsvBtn">匯出 CSV</button>
+        <button class="btn" id="openImportBtn">匯入 JSON</button>
+        <button class="btn btn-danger" id="resetDefaultBtn">重設預設值</button>
+        <button class="btn btn-primary" id="openAddBtn">＋ 新增紀錄</button>
+      </div>
+    </header>
+
+    <!-- KPI Cards -->
+    <section class="kpi-grid">
+      <div class="card">
+        <div class="kpi-label">最新體重</div>
+        <div class="kpi-value" id="kpiWeight">-- kg</div>
+        <div class="kpi-sub" id="kpiWeightDate">--</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">距離 73.0 kg 目標</div>
+        <div class="kpi-value" id="kpiGap">-- kg</div>
+        <div class="kpi-sub">護胃修復優先，待穩定後銜接減脂節奏</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">最近已紀錄飲水量</div>
+        <div class="kpi-value" id="kpiWater">-- ml</div>
+        <div class="progress-track"><div class="progress-fill" id="waterBar" style="width: 0%;"></div></div>
+        <div class="kpi-sub" id="kpiWaterSub">目標 2,200–2,500 ml</div>
+      </div>
+    </section>
+
+    <!-- Quick One-Line Update -->
+    <section class="card">
+      <div class="section-header">
+        <h2>快速一行更新（支援容器自動換算）</h2>
+        <span class="hint" style="margin:0;">渾圓杯 770｜保溫壺 1,000｜BRITA 600｜Coffee杯 350｜拉拉熊杯 320｜舒跑 250 ml</span>
+      </div>
+      <div class="quick-bar">
+        <input type="date" id="qDate" value="2026-12-24" />
+        <input type="number" step="0.1" id="qWeight" class="weight-input" placeholder="體重 kg" value="75.3" />
+        <input type="text" id="qLine" class="line-input" placeholder="例如：Coffee杯*1、拉拉熊杯*1、渾圓杯*1｜早 去邊白吐司｜胃 平穩無不適" />
+        <button class="btn btn-primary" id="qApplyBtn">套用並存檔</button>
+      </div>
+    </section>
+
+    <!-- Chart -->
+    <section class="card">
+      <div class="section-header">
+        <h2>體重變化趨勢（12/11 至今）</h2>
+        <div class="legend-inline">
+          <span><i class="dot" style="background:#5F7366;"></i>無不適／觀察</span>
+          <span><i class="dot" style="background:#C28D38;"></i>輕微／暫停拿鐵</span>
+          <span><i class="dot" style="background:#B85B52;"></i>有不適／胃痛</span>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="weightChart"></canvas>
+      </div>
+    </section>
+
+    <!-- Table -->
+    <section class="card">
+      <div class="section-header">
+        <h2>歷史紀錄查找</h2>
+      </div>
+      <div class="controls">
+        <input type="text" id="searchInput" class="search-input" placeholder="搜尋關鍵字（如：拿鐵、粥、吐司、水餃、湯圓、三號秘境）" />
+        <button class="filter-pill active" data-filter="all">全部紀錄</button>
+        <button class="filter-pill" data-filter="pain">胃部有不適</button>
+        <button class="filter-pill" data-filter="ok">平穩／無不適</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>日期</th>
+              <th>體重</th>
+              <th>飲食摘要（早／午／晚）</th>
+              <th>飲水量</th>
+              <th>胃部狀態</th>
+              <th>備註</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Add Modal -->
+  <div class="modal-backdrop" id="addModal">
+    <div class="modal">
+      <h3>新增／覆蓋每日紀錄</h3>
+      <form id="addForm">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>日期</label>
+            <input type="date" id="fDate" required />
+          </div>
+          <div class="form-group">
+            <label>星期</label>
+            <input type="text" id="fWeekday" placeholder="例如：四" />
+          </div>
+          <div class="form-group">
+            <label>體重 (kg)</label>
+            <input type="number" step="0.1" id="fWeight" placeholder="留空表示未量測" />
+          </div>
+          <div class="form-group">
+            <label>量測時段</label>
+            <select id="fPeriod">
+              <option value="晨間">晨間空腹</option>
+              <option value="晚間">晚間</option>
+              <option value="未量測">未量測</option>
+            </select>
+          </div>
+          <div class="form-group full">
+            <label>早餐</label>
+            <input type="text" id="fBreakfast" />
+          </div>
+          <div class="form-group full">
+            <label>午餐</label>
+            <input type="text" id="fLunch" />
+          </div>
+          <div class="form-group full">
+            <label>晚餐</label>
+            <input type="text" id="fDinner" />
+          </div>
+          <div class="form-group full">
+            <label>飲水總量 (ml) — 點擊下方容器快選累加</label>
+            <input type="number" id="fWater" value="0" />
+            <div class="quick-water">
+              <button type="button" class="quick-btn" data-add="770">+ 渾圓杯 (770 ml)</button>
+              <button type="button" class="quick-btn" data-add="1000">+ 保溫壺 (1,000 ml)</button>
+              <button type="button" class="quick-btn" data-add="600">+ BRITA (600 ml)</button>
+              <button type="button" class="quick-btn" data-add="350">+ Coffee杯 (350 ml)</button>
+              <button type="button" class="quick-btn" data-add="320">+ 拉拉熊杯 (320 ml)</button>
+              <button type="button" class="quick-btn" data-add="250">+ 舒跑 (250 ml)</button>
+              <button type="button" class="quick-btn" id="resetWaterBtn" style="border-color:#C49A95;color:#8E443D;background:#FFFDF9;">歸零</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>胃部狀態分類</label>
+            <select id="fStatus">
+              <option value="ok">無不適／平穩</option>
+              <option value="mild">輕微／拿鐵暫停</option>
+              <option value="pain">有不適／胃痛</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>症狀描述</label>
+            <input type="text" id="fSymptom" />
+          </div>
+          <div class="form-group full">
+            <label>備註</label>
+            <textarea id="fNote" rows="2"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn" id="closeAddBtn">取消</button>
+          <button type="submit" class="btn btn-primary">儲存紀錄</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Import JSON Modal -->
+  <div class="modal-backdrop" id="importModal">
+    <div class="modal">
+      <h3>一鍵匯入 JSON / LOG_DATA</h3>
+      <p class="hint">可直接貼上結算產出的 JSON 陣列（或包含 <code>const LOG_DATA = [...]</code> 的整段程式碼），系統將自動覆寫目前畫面與快取。</p>
+      <div class="form-group full">
+        <textarea id="importTextarea" rows="10"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" id="closeImportBtn">取消</button>
+        <button type="button" class="btn btn-primary" id="confirmImportBtn">覆寫並更新畫面</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = "health_dashboard_logs_v4";
+    const TARGET_WEIGHT = 73.0;
+    const WATER_TARGET = 2200;
+
+    // 截至 2026-12-24 早上真實紀錄
+    const LOG_DATA = [
+      {
+        date: "2026-12-24",
+        weekday: "四",
+        weight: 75.3,
+        period: "晨間",
+        breakfast: "待補",
+        lunch: "待補",
+        dinner: "待補",
+        waterMl: 380,
+        electrolyteMl: 0,
+        latte: "暫停",
+        status: "ok",
+        symptom: "觀察中",
+        note: "早起喝水 380 ml；較前日 -0.2 kg，距 73.0 kg 目標 2.3 kg；今晚出發苗栗三號秘境露營"
+      },
+      {
+        date: "2026-12-23",
+        weekday: "三",
+        weight: 75.5,
+        period: "晨間",
+        breakfast: "純原味無包餡微波小餐包 1 顆",
+        lunch: "八方雲集高麗菜水餃 10 顆、玉米濃湯 1 碗",
+        dinner: "家常菜",
+        waterMl: 2190,
+        electrolyteMl: 250,
+        latte: "暫停",
+        status: "ok",
+        symptom: "平穩無不適",
+        note: "渾圓杯 × 2（1,540 ml）＋ 舒跑 250 ml × 1 ＋ 晚餐水 400 ml"
+      },
+      {
+        date: "2026-12-22",
+        weekday: "二",
+        weight: 75.3,
+        period: "晨間",
+        breakfast: "待補",
+        lunch: "白飯（紙碗）、蒸蛋（不鏽鋼碗）、炒黑木耳（薑絲）、炒白菜（挑掉紅蘿蔔／花椰菜）",
+        dinner: "鹹大湯圓 4 顆、一碗公菜及肉絲（含豆腐、香菇，清湯）",
+        waterMl: 2290,
+        electrolyteMl: 250,
+        latte: "暫停",
+        status: "ok",
+        symptom: "平穩無不適",
+        note: "渾圓杯 × 2（1,540 ml）＋ 舒跑 250 ml × 1 ＋ 後續補水約 500 ml（已達標）"
+      },
+      {
+        date: "2026-12-21",
+        weekday: "一",
+        weight: null,
+        period: "未量測",
+        breakfast: "去邊白吐司",
+        lunch: "素食藥膳湯 1 碗（未買到蒸蛋）",
+        dinner: "待補",
+        waterMl: 2040,
+        electrolyteMl: 500,
+        latte: "暫停",
+        status: "mild",
+        symptom: "目前無不適（BUFFALO 拿鐵暫停）",
+        note: "渾圓杯 × 2（1,540 ml）＋ 舒跑 250 ml × 2；今早較昨夜好轉"
+      },
+      {
+        date: "2026-12-20",
+        weekday: "日",
+        weight: 76.9,
+        period: "晚間",
+        breakfast: "新竹五峰天景露營累計：吐司、荷包蛋、生滾肉片粥",
+        lunch: "露營累計：蝦子 1 尾、義大利麵 5 口、小腿翅 3 隻",
+        dinner: "白飯、餛飩湯、菜圃蛋、炒過貓、鹹豬肉、客家小炒",
+        waterMl: 0,
+        electrolyteMl: 0,
+        latte: "未飲用",
+        status: "pain",
+        symptom: "昨夜出現胃痛",
+        note: "恢復正常進食與高鈉熱炒造成水分留滯"
+      },
+      {
+        date: "2026-12-18",
+        weekday: "五",
+        weight: null,
+        period: "未量測",
+        breakfast: "去邊白吐司 2 片",
+        lunch: "瘦肉蛋花粥 1 碗",
+        dinner: "鍋燒麵（烏龍／拉麵／冬粉，不喝湯）",
+        waterMl: 1770,
+        electrolyteMl: 0,
+        latte: "暫停",
+        status: "ok",
+        symptom: "無明顯悶痛",
+        note: "渾圓杯 × 1 ＋ 保溫壺 × 1（截至 17:40）；12/23 福叁火鍋聚餐取消"
+      },
+      {
+        date: "2026-12-17",
+        weekday: "四",
+        weight: 74.9,
+        period: "未標註",
+        breakfast: "清淡流質／軟質",
+        lunch: "清淡流質／軟質",
+        dinner: "清淡流質／軟質",
+        waterMl: 0,
+        electrolyteMl: 0,
+        latte: "暫停",
+        status: "pain",
+        symptom: "慢性胃炎發作期",
+        note: "短期脫水與肝醣排空，非真實減脂"
+      },
+      { date: "2026-12-15", weekday: "二", weight: 76.9, period: "未標註", breakfast: "正常飲食", lunch: "正常飲食", dinner: "正常飲食", waterMl: 0, electrolyteMl: 0, latte: "正常", status: "ok", symptom: "無", note: "發作前基準體重" },
+      { date: "2026-12-13", weekday: "日", weight: 76.4, period: "未標註", breakfast: "正常飲食", lunch: "正常飲食", dinner: "正常飲食", waterMl: 0, electrolyteMl: 0, latte: "正常", status: "ok", symptom: "無", note: "" },
+      { date: "2026-12-11", weekday: "五", weight: 76.2, period: "未標註", breakfast: "正常飲食", lunch: "正常飲食", dinner: "正常飲食", waterMl: 0, electrolyteMl: 0, latte: "正常", status: "ok", symptom: "無", note: "追蹤起始點（目標 73.0 kg）" }
+    ];
+
+    let logs = loadLogs();
+    let activeFilter = "all";
+    let chartInstance = null;
+
+    function loadLogs() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(LOG_DATA));
+    }
+
+    function saveLogs() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function sortLogsDesc(arr) {
+      return [...arr].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+    }
+
+    function downloadFile(content, filename, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function csvEscape(val) {
+      if (val === null || val === undefined) return "";
+      const str = String(val);
+      return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+    }
+
+    function parseQuickWater(text) {
+      let total = 0;
+      const matchCount = (re) => {
+        let sum = 0;
+        for (const m of text.matchAll(re)) sum += Number(m[1] || 1);
+        return sum;
+      };
+      total += matchCount(/渾圓杯\s*[*×x]?\s*(\d+)?/gi) * 770;
+      total += matchCount(/保溫壺\s*[*×x]?\s*(\d+)?/gi) * 1000;
+      total += matchCount(/brita\s*[*×x]?\s*(\d+)?/gi) * 600;
+      total += matchCount(/coffee杯\s*[*×x]?\s*(\d+)?/gi) * 350;
+      total += matchCount(/拉拉熊杯\s*[*×x]?\s*(\d+)?/gi) * 320;
+      total += matchCount(/舒跑(?:250)?\s*[*×x]?\s*(\d+)?/gi) * 250;
+      return total;
+    }
+
+    function renderKPIs() {
+      const sorted = sortLogsDesc(logs);
+      const latestWeightRow = sorted.find(r => r.weight !== null && r.weight !== undefined && r.weight !== "");
+      if (latestWeightRow) {
+        const w = Number(latestWeightRow.weight);
+        document.getElementById("kpiWeight").textContent = `${w.toFixed(1)} kg`;
+        document.getElementById("kpiWeightDate").textContent = `${latestWeightRow.date}（${latestWeightRow.period || "未標註"}）`;
+        const gap = Math.max(0, w - TARGET_WEIGHT);
+        document.getElementById("kpiGap").textContent = `${gap.toFixed(1)} kg`;
+      }
+
+      const latestWaterRow = sorted.find(r => Number(r.waterMl) > 0);
+      if (latestWaterRow) {
+        const ml = Number(latestWaterRow.waterMl);
+        const pct = Math.min(100, Math.round((ml / WATER_TARGET) * 100));
+        document.getElementById("kpiWater").textContent = `${ml.toLocaleString()} ml`;
+        document.getElementById("waterBar").style.width = `${pct}%`;
+        document.getElementById("kpiWaterSub").textContent = `${latestWaterRow.date}｜目標 2,200–2,500 ml（${pct}%）`;
+      } else {
+        document.getElementById("kpiWater").textContent = "0 ml";
+        document.getElementById("waterBar").style.width = "0%";
+      }
+    }
+
+    function renderChart() {
+      const weightRows = [...logs]
+        .filter(r => r.weight !== null && r.weight !== undefined && r.weight !== "")
+        .sort((a, b) => (a.date > b.date ? 1 : -1));
+
+      const labels = weightRows.map(r => r.date.slice(5));
+      const dataPoints = weightRows.map(r => Number(r.weight));
+      const pointColors = weightRows.map(r =>
+        r.status === "pain" ? "#B85B52" : r.status === "mild" ? "#C28D38" : "#5F7366"
+      );
+
+      if (chartInstance) chartInstance.destroy();
+      const ctx = document.getElementById("weightChart").getContext("2d");
+      chartInstance = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "體重 (kg)",
+              data: dataPoints,
+              borderColor: "#7C9082",
+              backgroundColor: "rgba(124, 144, 130, 0.14)",
+              borderWidth: 2.5,
+              tension: 0.25,
+              fill: true,
+              pointRadius: 6,
+              pointBackgroundColor: pointColors,
+              pointBorderColor: "#FFFDF9",
+              pointBorderWidth: 2
+            },
+            {
+              label: "目標 73.0 kg",
+              data: labels.map(() => TARGET_WEIGHT),
+              borderColor: "#B8A99A",
+              borderWidth: 1.5,
+              borderDash: [6, 6],
+              pointRadius: 0,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { suggestedMin: 72, suggestedMax: 78, grid: { color: "#EAE8E0" } },
+            x: { grid: { display: false } }
+          },
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+
+    function renderTable() {
+      const kw = document.getElementById("searchInput").value.trim().toLowerCase();
+      const tbody = document.getElementById("tableBody");
+      const filtered = sortLogsDesc(logs).filter(r => {
+        if (activeFilter === "pain" && r.status !== "pain") return false;
+        if (activeFilter === "ok" && r.status !== "ok") return false;
+        if (!kw) return true;
+        const blob = `${r.date} ${r.breakfast || ""} ${r.lunch || ""} ${r.dinner || ""} ${r.symptom || ""} ${r.note || ""}`.toLowerCase();
+        return blob.includes(kw);
+      });
+
+      tbody.innerHTML = filtered.map(r => {
+        const badgeClass = r.status === "pain" ? "badge-pain" : r.status === "mild" ? "badge-mild" : "badge-ok";
+        const mealHtml = [
+          r.breakfast ? `<div><b>早：</b>${r.breakfast}</div>` : "",
+          r.lunch ? `<div><b>午：</b>${r.lunch}</div>` : "",
+          r.dinner ? `<div><b>晚：</b>${r.dinner}</div>` : ""
+        ].join("") || "—";
+
+        return `
+          <tr>
+            <td style="white-space:nowrap;"><b>${r.date}</b>${r.weekday ? `（${r.weekday}）` : ""}</td>
+            <td style="white-space:nowrap;">${r.weight ? `<b>${Number(r.weight).toFixed(1)} kg</b><br><small style="color:#6E7670;">${r.period || ""}</small>` : "—"}</td>
+            <td>${mealHtml}</td>
+            <td style="white-space:nowrap;">${Number(r.waterMl) > 0 ? `${Number(r.waterMl).toLocaleString()} ml` : "—"}</td>
+            <td><span class="badge ${badgeClass}">${r.symptom || "—"}</span></td>
+            <td>${r.note || "—"}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderAll() {
+      renderKPIs();
+      renderChart();
+      renderTable();
+    }
+
+    document.getElementById("qApplyBtn").addEventListener("click", () => {
+      const date = document.getElementById("qDate").value;
+      if (!date) return;
+      const wVal = document.getElementById("qWeight").value;
+      const line = document.getElementById("qLine").value.trim();
+      const existing = logs.find(r => r.date === date) || {
+        date,
+        weekday: ["日","一","二","三","四","五","六"][new Date(date + "T00:00:00").getDay()],
+        weight: null,
+        period: "晨間",
+        breakfast: "待補",
+        lunch: "待補",
+        dinner: "待補",
+        waterMl: 0,
+        electrolyteMl: 0,
+        latte: "暫停",
+        status: "ok",
+        symptom: "觀察中",
+        note: ""
+      };
+
+      if (wVal !== "") existing.weight = Number(wVal);
+      if (line) {
+        const parsedWater = parseQuickWater(line);
+        if (parsedWater > 0) existing.waterMl = parsedWater;
+        const parts = line.split("｜").map(s => s.trim());
+        parts.forEach(p => {
+          if (p.startsWith("早")) existing.breakfast = p.replace(/^早[:：\s]*/, "");
+          else if (p.startsWith("午")) existing.lunch = p.replace(/^午[:：\s]*/, "");
+          else if (p.startsWith("晚")) existing.dinner = p.replace(/^晚[:：\s]*/, "");
+          else if (p.startsWith("胃")) {
+            const sym = p.replace(/^胃[:：\s]*/, "");
+            existing.symptom = sym;
+            existing.status = /痛|酸|灼/.test(sym) ? "pain" : /暫停|輕微/.test(sym) ? "mild" : "ok";
+          } else {
+            existing.note = existing.note ? `${existing.note}；${p}` : p;
+          }
+        });
+      }
+
+      const idx = logs.findIndex(r => r.date === date);
+      if (idx >= 0) logs[idx] = existing;
+      else logs.push(existing);
+      saveLogs();
+      renderAll();
+      showToast(`已更新 ${date} 紀錄`);
+    });
+
+    document.getElementById("searchInput").addEventListener("input", renderTable);
+    document.querySelectorAll(".filter-pill").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".filter-pill").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeFilter = btn.dataset.filter;
+        renderTable();
+      });
+    });
+
+    document.getElementById("exportJsonBtn").addEventListener("click", () => {
+      const today = new Date().toISOString().slice(0, 10);
+      const sorted = sortLogsDesc(logs);
+      downloadFile(JSON.stringify(sorted, null, 2), `health_log_backup_${today}.json`, "application/json;charset=utf-8");
+      showToast(`已匯出 JSON（共 ${sorted.length} 筆）`);
+    });
+
+    document.getElementById("exportCsvBtn").addEventListener("click", () => {
+      const today = new Date().toISOString().slice(0, 10);
+      const headers = ["日期", "星期", "體重_kg", "測量時段", "早餐", "午餐", "晚餐", "飲水總量_ml", "電解質飲料_ml", "咖啡_拿鐵", "胃部症狀", "備註"];
+      const rows = sortLogsDesc(logs).map(r => [
+        r.date, r.weekday || "", r.weight ?? "", r.period || "",
+        r.breakfast || "", r.lunch || "", r.dinner || "",
+        r.waterMl ?? 0, r.electrolyteMl ?? 0, r.latte || "", r.symptom || "", r.note || ""
+      ].map(csvEscape).join(","));
+      downloadFile("\uFEFF" + [headers.join(","), ...rows].join("\n"), `health_log_backup_${today}.csv`, "text/csv;charset=utf-8");
+      showToast(`已匯出 CSV（共 ${rows.length} 筆）`);
+    });
+
+    const addModal = document.getElementById("addModal");
+    document.getElementById("openAddBtn").addEventListener("click", () => {
+      document.getElementById("fDate").value = "2026-12-24";
+      addModal.classList.add("open");
+    });
+    document.getElementById("closeAddBtn").addEventListener("click", () => addModal.classList.remove("open"));
+    document.querySelectorAll(".quick-btn[data-add]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const input = document.getElementById("fWater");
+        input.value = Number(input.value || 0) + Number(btn.dataset.add);
+      });
+    });
+    document.getElementById("resetWaterBtn").addEventListener("click", () => {
+      document.getElementById("fWater").value = 0;
+    });
+
+    document.getElementById("addForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const newRow = {
+        date: document.getElementById("fDate").value,
+        weekday: document.getElementById("fWeekday").value.trim(),
+        weight: document.getElementById("fWeight").value ? Number(document.getElementById("fWeight").value) : null,
+        period: document.getElementById("fPeriod").value,
+        breakfast: document.getElementById("fBreakfast").value.trim(),
+        lunch: document.getElementById("fLunch").value.trim(),
+        dinner: document.getElementById("fDinner").value.trim(),
+        waterMl: Number(document.getElementById("fWater").value || 0),
+        electrolyteMl: 0,
+        latte: "",
+        status: document.getElementById("fStatus").value,
+        symptom: document.getElementById("fSymptom").value.trim(),
+        note: document.getElementById("fNote").value.trim()
+      };
+      const idx = logs.findIndex(r => r.date === newRow.date);
+      if (idx >= 0) logs[idx] = newRow;
+      else logs.push(newRow);
+      saveLogs();
+      renderAll();
+      addModal.classList.remove("open");
+      showToast(`已儲存 ${newRow.date} 紀錄`);
+    });
+
+    const importModal = document.getElementById("importModal");
+    document.getElementById("openImportBtn").addEventListener("click", () => {
+      document.getElementById("importTextarea").value = "";
+      importModal.classList.add("open");
+    });
+    document.getElementById("closeImportBtn").addEventListener("click", () => importModal.classList.remove("open"));
+    document.getElementById("confirmImportBtn").addEventListener("click", () => {
+      const raw = document.getElementById("importTextarea").value.trim();
+      if (!raw) return showToast("請先貼上 JSON 或 LOG_DATA 陣列");
+      try {
+        const cleaned = raw.replace(/^const\s+LOG_DATA\s*=\s*/i, "").replace(/;\s*$/, "");
+        const parsed = Function('"use strict"; return (' + cleaned + ')')();
+        if (!Array.isArray(parsed)) throw new Error("必須為陣列");
+        logs = parsed;
+        saveLogs();
+        renderAll();
+        importModal.classList.remove("open");
+        showToast(`成功匯入 ${logs.length} 筆紀錄！`);
+      } catch (err) {
+        alert("解析失敗，請確認貼上的是完整的 JSON 或 LOG_DATA 陣列。");
+      }
+    });
+
+    document.getElementById("resetDefaultBtn").addEventListener("click", () => {
+      if (confirm("確定要清除瀏覽器快取並重設為程式碼中最新的 LOG_DATA 嗎？")) {
+        localStorage.removeItem(STORAGE_KEY);
+        logs = JSON.parse(JSON.stringify(LOG_DATA));
+        renderAll();
+        showToast("已重設為最新預設 LOG_DATA");
+      }
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
