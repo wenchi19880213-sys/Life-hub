@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>個人生活資料庫入口</title>
+  <style>
+    :root {
+      --bg: #F6F4EE;
+      --card: #FFFFFF;
+      --forest: #2D4F3E;
+      --forest-dark: #1E362A;
+      --accent: #A67C52;
+      --ink: #272B28;
+      --muted: #666E68;
+      --border: #E2DDD2;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "PingFang TC", "Microsoft JhengHei", -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      padding: 24px 16px 48px;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; }
+    header {
+      background: linear-gradient(135deg, var(--forest), var(--forest-dark));
+      color: #fff;
+      border-radius: 20px;
+      padding: 24px 22px;
+      margin-bottom: 20px;
+      box-shadow: 0 10px 26px rgba(45, 79, 62, 0.16);
+    }
+    header h1 { font-size: 1.5rem; margin-bottom: 6px; }
+    header p { font-size: 0.92rem; opacity: 0.9; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .tile {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      text-decoration: none;
+      color: inherit;
+      box-shadow: 0 4px 14px rgba(39, 43, 40, 0.05);
+      transition: transform 0.18s ease, border-color 0.18s ease;
+    }
+    .tile:hover { transform: translateY(-2px); border-color: var(--forest); }
+    .icon { font-size: 1.8rem; margin-bottom: 10px; }
+    .tile h2 { font-size: 1.15rem; color: var(--forest); margin-bottom: 6px; }
+    .tile p { font-size: 0.9rem; color: var(--muted); line-height: 1.55; }
+    .cta {
+      margin-top: 16px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .note {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--forest);
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-size: 0.88rem;
+      color: var(--muted);
+      line-height: 1.65;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>個人生活資料庫平台</h1>
+      <p>手機主畫面捷徑入口｜烹飪 SOP、減重與護胃追蹤、露營足跡地圖</p>
+    </header>
+
+    <main class="grid">
+      <a class="tile" href="./weight.html">
+        <div>
+          <div class="icon">⚖️</div>
+          <h2>體重與護胃追蹤</h2>
+          <p>支援一行快速更新、飲水容器換算、趨勢圖與 Google Apps Script 雲端雙向同步。</p>
+        </div>
+        <span class="cta">進入儀表板 →</span>
+      </a>
+
+      <a class="tile" href="./cooking.html">
+        <div>
+          <div class="icon">🍳</div>
+          <h2>個人烹飪資料庫</h2>
+          <p>無蒜無辣、減脂控鈉食譜、電鍋與氣炸烤箱參數、備料勾選與保存守則。</p>
+        </div>
+        <span class="cta">查看食譜 →</span>
+      </a>
+
+      <a class="tile" href="./camping.html">
+        <div>
+          <div class="icon">🏕️</div>
+          <h2>露營足跡地圖日誌</h2>
+          <p>互動地圖、營區篩選、JSON 備份還原與 Google 試算表雲端同步。</p>
+        </div>
+        <span class="cta">開啟地圖 →</span>
+      </a>
+    </main>
+
+    <div class="note">
+      <strong>同步說明：</strong>「體重與護胃追蹤」與「露營足跡地圖日誌」會將最新資料快取在目前手機瀏覽器，並透過各自的 Apps Script Web App 網址跨裝置同步；建議在兩支裝置都填入同一組網址後再按「立即同步」。
+    </div>
+  </div>
+</body>
+</html>
